@@ -1,0 +1,10 @@
+# Reddit: public JSON API via requests (see docs/resources.txt)
+requests>=2.28.0
+
+# LLooM (PyPI package from https://github.com/michelle123lam/lloom)
+text_lloom>=0.8.0
+openai>=1.0.0
+pyyaml>=6.0
+
+# Dev / tests
+pytest>=7.0.0

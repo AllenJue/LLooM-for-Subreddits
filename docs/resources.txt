@@ -1,0 +1,114 @@
+EDP 382F — CS subreddit sentiment / LLooM resources
+===================================================
+
+1) LLooM code for this project
+-------------------------------
+- Install from PyPI: pip install text_lloom
+  (source repo: https://github.com/michelle123lam/lloom — clone locally under
+  vendor/lloom/ only if you want the full tree; that folder is gitignored here
+  to avoid a nested repository inside this project.)
+  (same algorithm as the repo; version pinned in requirements.txt)
+
+2) What you can use from LLooM
+------------------------------
+- text_lloom: concept induction over unstructured text (high-level concepts with
+  natural-language inclusion criteria). Entry points are in the package’s
+  concept_induction / workbench modules; see upstream docs and Colab examples:
+  https://github.com/michelle123lam/lloom
+
+- LLMs: OpenAIModel and OpenAIEmbedModel in text_lloom.llm, backed by the
+  OpenAI Python SDK (AsyncOpenAI for chat, OpenAI for embeddings).
+
+- LM Studio: stock text_lloom does not pass base_url. This project adds
+  lloom_lm_studio.py with setup_lm_studio_llm / setup_lm_studio_embed that set
+  base_url to LM Studio’s OpenAI-compatible server (default http://localhost:1234/v1).
+  Instantiate OpenAIModel(..., setup_fn=setup_lm_studio_llm, name=<model id>,
+  context_window=..., cost=(0,0), rate_limit=(n,secs)) for unknown model names.
+
+- Caveat: tiktoken truncation in text_lloom uses encoding_for_model(model.name).
+  If your local model id is not known to tiktoken, pass a known OpenAI model
+  name only if you also patch truncation, or fork a one-line fix to use
+  cl100k_base for local models.
+
+3) Reddit API (read-only, no OAuth)
+-----------------------------------
+- Documented listing behavior: https://www.reddit.com/dev/api/
+- Public JSON: append .json to many site URLs; use query raw_json=1.
+- Required: a unique User-Agent (see reddit.com/wiki/api). Set REDDIT_USER_AGENT.
+
+- Implemented in reddit_scrape.py:
+  * fetch_subreddit_listing(subreddit, sort, limit, after) — posts + pagination
+  * fetch_post_and_comments(subreddit, post_id, ...) — one thread + flattened comments
+
+- OAuth (PRAW, etc.) is optional for higher rate limits and private subs; not
+  required for public r/csMajors-style scraping.
+
+4) Suggested CS-related subreddits (for exploration)
+----------------------------------------------------
+- csMajors, cscareerquestions, ExperiencedDevs, learnprogramming, ComputerScience,
+  AskComputerScience (verify each sub’s rules before bulk collection).
+
+5) Scripts in this folder
+-------------------------
+- reddit_scrape.py — minimal tested client
+- lloom_lm_studio.py — OpenAI client factory for LM Studio
+- config/llm.yaml — model id, context_tokens, server base_url, rate limits
+- llm_config.py — load YAML into LLMConfig
+- tests/ — pytest suite (mocked Reddit)
+
+6) Example Reddit scrape (from project root)
+--------------------------------------------
+  pip install -r requirements.txt
+
+  export REDDIT_USER_AGENT="your-app/0.1 (by /u/yourredditname)"
+
+  python3 reddit_scrape.py csMajors --pick 0 --limit-comments 25
+
+  Optional: fetch a specific thread by base-36 id
+  python3 reddit_scrape.py csMajors --post-id 1sa5tsv --limit-comments 25
+
+  Systematic posts in a time window (paginates /r/{sub}/new, polite delay, 429 backoff):
+  python3 reddit_scrape.py csMajors --collect-since-days 365 --out csMajors_posts.jsonl --delay 2
+
+  This collects *all* submissions newer than the cutoff (by created_utc), not the
+  same as "top this year" (that is sort=top with t=year). Use --max-pages 3 to test.
+
+7) LLM config
+-------------
+  Default file: config/llm.yaml
+  Override path: export LLM_CONFIG=/path/to/llm.yaml
+
+  Python:
+    from lloom_lm_studio import load_config, build_lloom_models_from_config
+    cfg = load_config()
+    chat_model, embed_model = build_lloom_models_from_config(cfg)
+
+8) Project: scope, limitations, data to record, where to put files
+-----------------------------------------------------------------
+Current project decision (for now):
+
+  - Keep ALL posts returned by the scrape in the chosen time window — no filtering
+    step yet. Subsetting (e.g. substantive self-posts only, threads with comments
+    only) can be applied later during analysis or in a derived dataset.
+
+Limitations (design / analysis caveats; optional future filters):
+
+  - Ideal signal for CS graduate / career sentiment + LLooM-style work often lies in
+    substantive self-posts: enough text in title + selftext to infer themes (career
+    anxiety, internships, job search, degree regret, pivoting, etc.).
+  - Threads with discussion: num_comments > 0 is useful; fetching comments for
+    those only saves API calls when you add a comment pass.
+  - Stratification: by flair if present, by score bands, or random sample within a
+    date range avoids over-representing “hot” items.
+  - Often down-weight or exclude later unless needed: pure link posts with empty
+    selftext and little local context; duplicates / crossposts if deduping; bots
+    and megathreads unless depth/count are capped.
+
+Minimum DATA to capture for analysis:
+
+  - Posts: id, subreddit, created_utc, title, selftext, url, score, num_comments,
+    permalink (and scraped_at when you write the file).
+  - Comments (if you pull threads): post_id, comment id, parent_id, body,
+    score, created_utc if you extend the scraper from raw JSON.
+  - For LLooM: a derived CSV/JSONL with columns like doc_id, text (post body or
+    post + comments concatenated), optional metadata columns (date, subreddit).

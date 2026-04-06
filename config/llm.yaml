@@ -1,0 +1,34 @@
+# OpenAI-compatible local or remote API (LM Studio, vLLM, Ollama OpenAI bridge, etc.)
+# Paths below are the usual routes; the Python client uses base_url + these paths.
+
+server:
+  # Must resolve to .../v1 (trailing /v1). Example: http://127.0.0.1:1234/v1
+  base_url: http://localhost:1234/v1
+  # Name of env var holding the API key (LM Studio often accepts any non-empty string)
+  api_key_env: LM_STUDIO_API_KEY
+  # If api_key_env is unset, this literal is used (empty string is OK for some servers)
+  api_key_default: lm-studio
+
+# Documented HTTP surface (for reference; OpenAI Python SDK uses these under base_url)
+#   GET    /v1/models
+#   POST   /v1/responses
+#   POST   /v1/chat/completions
+#   POST   /v1/completions
+#   POST   /v1/embeddings
+
+models:
+  chat:
+    id: openai/gpt-oss-20b
+    context_tokens: 131072
+  embedding:
+    id: text-embedding-3-small
+    context_tokens: null
+
+# Used when wiring text_lloom OpenAIModel / OpenAIEmbedModel
+lloom:
+  rate_limit:
+    requests_per_window: 10
+    window_seconds: 1
+  cost_per_million_tokens_usd:
+    input: 0.0
+    output: 0.0
