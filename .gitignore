@@ -9,7 +9,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
-docs
+docs/
 
 # Scraped Reddit data: large, identifiable text — keep on disk locally, not in git
 data/raw/*
